@@ -1,6 +1,7 @@
 import type {
   AgentInfoResponse,
   CreateSessionResponse,
+  DemoBookingsResponse,
   HealthResponse,
   SendMessageResponse,
   TtsSpeaker,
@@ -65,6 +66,7 @@ async function requestJson<T>(
 export const api = {
   getHealth: () => requestJson<HealthResponse>('/health', { method: 'GET' }, 10000),
   getAgentInfo: () => requestJson<AgentInfoResponse>('/api/agent/info', { method: 'GET' }, 15000),
+  getBookings: () => requestJson<DemoBookingsResponse>('/api/bookings', { method: 'GET' }, 10000),
   createSession: () => requestJson<CreateSessionResponse>('/api/sessions', { method: 'POST' }, 20000),
   sendMessage: (sessionId: string, message: string, signal?: AbortSignal) =>
     requestJson<SendMessageResponse>(

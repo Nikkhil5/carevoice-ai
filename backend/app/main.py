@@ -10,7 +10,7 @@ from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 
-from app.availability_helper import build_availability_context
+from app.availability_helper import build_availability_context, maybe_persist_demo_booking
 from app.availability_mcp import create_availability_mcp
 from app.config import Settings, get_settings
 from app.database import Database
@@ -199,6 +199,7 @@ async def send_message(
         mcp_latency_ms=mcp_latency_ms,
         total_latency_ms=total_latency_ms,
     )
+    await maybe_persist_demo_booking(db, session_id, reply)
 
     return SendMessageResponse(
         session_id=session_id,
@@ -321,4 +322,18 @@ async def get_mock_availability(
             "Simulated demo availability only — not real hospital availability or real appointments."
         ),
         "slots": slots,
+    }
+
+
+@app.get("/api/bookings")
+async def get_demo_bookings(
+    limit: int = 20,
+    db: Database = Depends(get_db),
+):
+    """List simulated demo appointments saved from CareVoice conversations."""
+    bookings = await db.list_demo_bookings(limit=limit)
+    return {
+        "simulated_demo": True,
+        "disclosure": "Simulated demo bookings from voice/chat sessions — not real hospital reservations.",
+        "bookings": bookings,
     }

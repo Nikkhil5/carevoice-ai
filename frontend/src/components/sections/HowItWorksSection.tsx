@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { useReducedMotion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -33,28 +33,17 @@ export function HowItWorksSection() {
   const containerRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
-    if (prefersReduced || !containerRef.current) return;
-    const ctx = gsap.context(() => {
-      gsap.from('.cv-journey-step', {
-        y: 28,
-        opacity: 0,
-        duration: 0.7,
-        stagger: 0.14,
-        ease: 'power3.out',
-        scrollTrigger: {
-          trigger: containerRef.current,
-          start: 'top 78%',
-          once: true,
-        },
-      });
-    }, containerRef);
-    return () => ctx.revert();
+    if (prefersReduced) return;
+    const timer = window.setTimeout(() => {
+      ScrollTrigger.refresh();
+    }, 150);
+    return () => window.clearTimeout(timer);
   }, [prefersReduced]);
 
   return (
     <section
       ref={containerRef}
-      className="border-b border-black/10 px-4 py-24 sm:px-8 lg:px-12 dark:border-white/10"
+      className="w-full border-b border-black/10 px-4 py-24 sm:px-8 lg:px-12 dark:border-white/10"
     >
       <div className="mx-auto w-full max-w-6xl">
         <div className="max-w-2xl">
@@ -70,10 +59,14 @@ export function HowItWorksSection() {
         </div>
 
         <div className="mt-14 grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4">
-          {STEPS.map((step) => (
-            <div
+          {STEPS.map((step, idx) => (
+            <motion.div
               key={step.num}
-              className="cv-journey-step border-t border-black/15 pt-6 dark:border-white/15"
+              initial={prefersReduced ? false : { opacity: 0, y: 24 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.15 }}
+              transition={{ duration: 0.55, delay: idx * 0.1, ease: [0.22, 1, 0.36, 1] }}
+              className="border-t border-black/15 pt-6 dark:border-white/15"
             >
               <span className="font-mono text-xs font-medium text-teal-700 dark:text-teal-300">
                 {step.num}
@@ -84,7 +77,7 @@ export function HowItWorksSection() {
               <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
                 {step.desc}
               </p>
-            </div>
+            </motion.div>
           ))}
         </div>
       </div>

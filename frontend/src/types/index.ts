@@ -65,3 +65,20 @@ export interface AgentInfoResponse {
   agent_id: string;
   info: Record<string, unknown>;
 }
+
+export interface DemoBookingRecord {
+  id: number;
+  session_id: string;
+  department: string;
+  patient_name: string;
+  slot_date: string;
+  slot_time: string;
+  status: string;
+  created_at: string;
+}
+
+export interface DemoBookingsResponse {
+  simulated_demo: boolean;
+  disclosure: string;
+  bookings: DemoBookingRecord[];
+}

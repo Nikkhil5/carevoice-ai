@@ -132,3 +132,76 @@ async def build_availability_context(
         f"simulated demo data, not real hospital availability.]"
     )
     return enriched, None
+
+
+async def maybe_persist_demo_booking(
+    db: Database,
+    session_id: str,
+    reply: str,
+) -> dict | None:
+    """
+    When Luna presents a test booking summary, persist the structured
+    department, patient name, date, and time into SQLite demo_bookings.
+    """
+    low = reply.lower()
+    if "summary" not in low and "test booking" not in low and "demo booking" not in low:
+        return None
+
+    history = await db.get_messages(session_id)
+    combined = " ".join([*(m.get("content", "") for m in history), reply])
+
+    # Extract department/service
+    dept_match = re.search(
+        r"(?:Service|Department)\s*:\s*\*?\*?\s*(General Consultation|Dental Checkup|Eye Checkup)",
+        reply,
+        re.IGNORECASE,
+    )
+    department = dept_match.group(1) if dept_match else None
+    if not department:
+        svc, _, _ = extract_query_filters(reply, history)
+        department = svc
+
+    # Extract patient name
+    name_match = re.search(
+        r"(?:Full\s*name|Patient\s*name|Name)\s*:\s*\*?\*?\s*([A-Za-z][A-Za-z .'-]{1,40})",
+        reply,
+        re.IGNORECASE,
+    )
+    if not name_match:
+        name_match = re.search(
+            r"(?:my full name is|my name is|thanks,|thank you,)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2})",
+            combined,
+            re.IGNORECASE,
+        )
+    patient_name = name_match.group(1).strip().rstrip(".") if name_match else None
+
+    # Extract preferred date
+    date_match = re.search(
+        r"(?:Preferred\s*date|Date)\s*:\s*\*?\*?\s*([^\n*]+)",
+        reply,
+        re.IGNORECASE,
+    )
+    slot_date = date_match.group(1).strip() if date_match else None
+    if not slot_date:
+        _, d, _ = extract_query_filters(reply, history)
+        slot_date = d
+
+    # Extract preferred time
+    time_match = re.search(
+        r"(?:Preferred\s*time|Time)\s*:\s*\*?\*?\s*(\d{1,2}(?::\d{2})?\s*(?:AM|PM))",
+        reply,
+        re.IGNORECASE,
+    )
+    if not time_match:
+        time_match = re.search(r"\b(\d{1,2}(?::\d{2})?\s*(?:am|pm))\b", combined, re.IGNORECASE)
+    slot_time = _normalize_time(time_match.group(1)) if time_match else None
+
+    if department and patient_name and slot_date and slot_time:
+        return await db.upsert_demo_booking(
+            session_id=session_id,
+            department=department,
+            patient_name=patient_name,
+            slot_date=slot_date,
+            slot_time=slot_time,
+        )
+    return None

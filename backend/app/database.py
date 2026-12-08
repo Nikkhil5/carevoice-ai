@@ -51,6 +51,20 @@ class Database:
                 )
                 """
             )
+            await db.execute(
+                """
+                CREATE TABLE IF NOT EXISTS demo_bookings (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    session_id TEXT NOT NULL UNIQUE,
+                    department TEXT NOT NULL,
+                    patient_name TEXT NOT NULL,
+                    slot_date TEXT NOT NULL,
+                    slot_time TEXT NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'Simulated Booking',
+                    created_at TEXT NOT NULL
+                )
+                """
+            )
             await db.commit()
         await self._seed_mock_slots()
 
@@ -135,6 +149,57 @@ class Database:
         async with aiosqlite.connect(self.db_path) as db:
             db.row_factory = aiosqlite.Row
             async with db.execute(sql, params) as cursor:
+                rows = await cursor.fetchall()
+                return [dict(row) for row in rows]
+
+    async def upsert_demo_booking(
+        self,
+        session_id: str,
+        department: str,
+        patient_name: str,
+        slot_date: str,
+        slot_time: str,
+    ) -> dict[str, Any]:
+        """Persist or update a simulated demo booking from an active session."""
+        now = datetime.now(timezone.utc).isoformat()
+        async with aiosqlite.connect(self.db_path) as db:
+            await db.execute(
+                """
+                INSERT INTO demo_bookings (session_id, department, patient_name, slot_date, slot_time, status, created_at)
+                VALUES (?, ?, ?, ?, ?, 'Simulated Booking', ?)
+                ON CONFLICT(session_id) DO UPDATE SET
+                    department = excluded.department,
+                    patient_name = excluded.patient_name,
+                    slot_date = excluded.slot_date,
+                    slot_time = excluded.slot_time,
+                    created_at = excluded.created_at
+                """,
+                (session_id, department, patient_name, slot_date, slot_time, now),
+            )
+            await db.commit()
+        return {
+            "session_id": session_id,
+            "department": department,
+            "patient_name": patient_name,
+            "slot_date": slot_date,
+            "slot_time": slot_time,
+            "status": "Simulated Booking",
+            "created_at": now,
+        }
+
+    async def list_demo_bookings(self, limit: int = 20) -> list[dict[str, Any]]:
+        """List recent simulated demo bookings ordered newest first."""
+        async with aiosqlite.connect(self.db_path) as db:
+            db.row_factory = aiosqlite.Row
+            async with db.execute(
+                """
+                SELECT id, session_id, department, patient_name, slot_date, slot_time, status, created_at
+                FROM demo_bookings
+                ORDER BY id DESC
+                LIMIT ?
+                """,
+                (limit,),
+            ) as cursor:
                 rows = await cursor.fetchall()
                 return [dict(row) for row in rows]
 

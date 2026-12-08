@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from httpx import ASGITransport, AsyncClient
 
-from app.availability_helper import build_availability_context
+from app.availability_helper import build_availability_context, maybe_persist_demo_booking
 from app.availability_mcp import create_availability_mcp
 from app.database import Database
 from app.main import app, get_db
@@ -86,3 +86,36 @@ async def test_booked_slot_rejection_and_availability_questions(tmp_path: Path) 
     assert "10:30 AM" in enriched_other
     assert "03:30 PM" in enriched_other
     assert "simulated demo data" in enriched_other
+
+
+@pytest.mark.asyncio
+async def test_demo_booking_persisted_and_listed(tmp_path: Path) -> None:
+    db = Database(str(tmp_path / "avail_bookings.db"))
+    await db.init()
+    await db.create_session("sess-b1", "ap-b1")
+
+    summary_reply = (
+        "**Test booking summary**\n"
+        "- **Service:** Dental Checkup\n"
+        "- **Name:** Nikhil Dehal\n"
+        "- **Preferred date:** Tomorrow\n"
+        "- **Preferred time:** 10:30 AM\n"
+    )
+    saved = await maybe_persist_demo_booking(db, "sess-b1", summary_reply)
+    assert saved is not None
+    assert saved["department"] == "Dental Checkup"
+    assert saved["patient_name"] == "Nikhil Dehal"
+    assert saved["slot_time"] == "10:30 AM"
+
+    app.dependency_overrides[get_db] = lambda: db
+    try:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            res = await client.get("/api/bookings")
+            assert res.status_code == 200
+            data = res.json()
+            assert data["simulated_demo"] is True
+            assert len(data["bookings"]) == 1
+            assert data["bookings"][0]["department"] == "Dental Checkup"
+            assert data["bookings"][0]["slot_time"] == "10:30 AM"
+    finally:
+        app.dependency_overrides.clear()

@@ -74,12 +74,12 @@ function NativeCareVoiceExperience({
             }}
           />
         </StorySlide>
-        <StorySlide zIndex={5} className="bg-[#faf8f4] dark:bg-[#0d1117]">
+        <StorySlide zIndex={5} pin={false} className="bg-[#faf8f4] dark:bg-[#0d1117]">
           <LiveVoiceSection modeLabel="Native Agentplace">
             <NativeVoicePanel embedStatus={embedStatus} />
           </LiveVoiceSection>
         </StorySlide>
-        <StorySlide zIndex={6} className="bg-[#f6f4ef] rounded-b-[2.25rem] sm:rounded-b-[3rem] dark:bg-[#0b0e12]">
+        <StorySlide zIndex={6} pin={false} className="bg-[#f6f4ef] rounded-b-[2.25rem] sm:rounded-b-[3rem] dark:bg-[#0b0e12]">
           <AppointmentSection
             booking={NATIVE_PLACEHOLDER_BOOKING}
             metrics={NATIVE_PLACEHOLDER_METRICS}
@@ -131,7 +131,7 @@ function CustomCareVoiceExperience({
             }}
           />
         </StorySlide>
-        <StorySlide zIndex={5} className="bg-[#faf8f4] dark:bg-[#0d1117]">
+        <StorySlide zIndex={5} pin={false} className="bg-[#faf8f4] dark:bg-[#0d1117]">
           <LiveVoiceSection modeLabel="Custom FastAPI + Sarvam" voiceState={manager.state}>
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
               <div className="lg:col-span-5">
@@ -159,7 +159,7 @@ function CustomCareVoiceExperience({
             </div>
           </LiveVoiceSection>
         </StorySlide>
-        <StorySlide zIndex={6} className="bg-[#f6f4ef] rounded-b-[2.25rem] sm:rounded-b-[3rem] dark:bg-[#0b0e12]">
+        <StorySlide zIndex={6} pin={false} className="bg-[#f6f4ef] rounded-b-[2.25rem] sm:rounded-b-[3rem] dark:bg-[#0b0e12]">
           <AppointmentSection booking={manager.booking} metrics={manager.metrics} />
         </StorySlide>
       </main>
@@ -207,7 +207,7 @@ function VadCareVoiceExperience({
             }}
           />
         </StorySlide>
-        <StorySlide zIndex={5} className="bg-[#faf8f4] dark:bg-[#0d1117]">
+        <StorySlide zIndex={5} pin={false} className="bg-[#faf8f4] dark:bg-[#0d1117]">
           <LiveVoiceSection modeLabel="Full-Duplex Silero VAD" voiceState={manager.state}>
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
               <div className="lg:col-span-5">
@@ -235,7 +235,7 @@ function VadCareVoiceExperience({
             </div>
           </LiveVoiceSection>
         </StorySlide>
-        <StorySlide zIndex={6} className="bg-[#f6f4ef] rounded-b-[2.25rem] sm:rounded-b-[3rem] dark:bg-[#0b0e12]">
+        <StorySlide zIndex={6} pin={false} className="bg-[#f6f4ef] rounded-b-[2.25rem] sm:rounded-b-[3rem] dark:bg-[#0b0e12]">
           <AppointmentSection booking={manager.booking} metrics={manager.metrics} />
         </StorySlide>
       </main>

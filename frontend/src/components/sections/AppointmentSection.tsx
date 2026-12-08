@@ -1,6 +1,7 @@
 import { motion, useReducedMotion } from 'framer-motion';
 import type { BookingSummary, LatencyMetrics } from '../../types';
 import { BookingSummaryCard } from '../BookingSummaryCard';
+import { BookingsListCard } from '../BookingsListCard';
 import { PerformancePanel } from '../PerformancePanel';
 
 interface AppointmentSectionProps {
@@ -43,6 +44,9 @@ export function AppointmentSection({
 
         <div className="space-y-6 lg:col-span-7">
           <BookingSummaryCard booking={booking} nativeMode={nativeMode} />
+          <BookingsListCard
+            refreshKey={`${booking.confirmationStatus}-${booking.service}-${booking.patientName}-${booking.preferredTime}`}
+          />
           <PerformancePanel metrics={metrics} nativeMode={nativeMode} />
         </div>
       </div>

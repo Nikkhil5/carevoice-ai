@@ -11,6 +11,7 @@ vi.mock('../services/api', async () => {
     api: {
       getHealth: vi.fn(),
       getAgentInfo: vi.fn(),
+      getBookings: vi.fn(),
       createSession: vi.fn(),
       sendMessage: vi.fn(),
       streamTts: vi.fn(),
@@ -37,6 +38,11 @@ describe('CareVoice AI — Native Agentplace Mode', () => {
     vi.clearAllMocks();
     window.history.pushState({}, '', '/');
     window.HTMLElement.prototype.scrollIntoView = vi.fn();
+    vi.mocked(api.getBookings).mockResolvedValue({
+      simulated_demo: true,
+      disclosure: 'Simulated demo bookings',
+      bookings: [],
+    });
     Object.defineProperty(window, 'IntersectionObserver', {
       writable: true,
       configurable: true,
