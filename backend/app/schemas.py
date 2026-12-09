@@ -68,3 +68,47 @@ class HealthResponse(BaseModel):
     database: Literal["ok", "error"]
     agentplace_mcp: Literal["ok", "unavailable", "timeout"]
     mcp_latency_ms: float | None = None
+
+
+class ClinicInfoResponse(BaseModel):
+    """CareBridge Family Clinic profile, 5 services, and 3 specialists."""
+
+    clinic: dict[str, Any]
+    services: list[dict[str, Any]]
+    specialists: list[dict[str, Any]]
+    simulated_demo: bool = True
+    disclosure: str
+
+
+class AppointmentRequestCreate(BaseModel):
+    """Validated CareBridge appointment request payload (never a confirmed booking)."""
+
+    service: str = Field(..., min_length=1, max_length=120)
+    preferred_specialist: str | None = Field(default=None, max_length=120)
+    patient_name: str = Field(..., min_length=1, max_length=120)
+    mobile_number: str | None = Field(default=None, max_length=32)
+    email: str | None = Field(default=None, max_length=160)
+    preferred_contact_method: Literal["phone", "email"]
+    preferred_date: str = Field(..., min_length=1, max_length=80)
+    preferred_time: str = Field(..., min_length=1, max_length=80)
+    consent_given: bool = True
+
+
+class AppointmentRequestResponse(BaseModel):
+    """Response after recording a simulated CareBridge appointment request."""
+
+    id: int
+    session_id: str
+    service: str
+    preferred_specialist: str | None = None
+    patient_name: str
+    masked_mobile: str | None = None
+    masked_email: str | None = None
+    preferred_contact_method: str
+    preferred_date: str
+    preferred_time: str
+    consent_given: bool
+    status: str
+    confirmation_message: str
+    simulated_demo: bool = True
+    created_at: str

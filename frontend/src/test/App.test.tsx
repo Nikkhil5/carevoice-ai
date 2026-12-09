@@ -184,7 +184,9 @@ describe('CareVoice AI — Custom Rollback Mode (?mode=custom)', () => {
     });
 
     expect(await screen.findByText('Hello! I can help you book a Dental Checkup.')).toBeInTheDocument();
-    expect(screen.getAllByText('Dental Checkup').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText('Dental Check-up').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText('Preventive Health Consultation')).toBeInTheDocument();
+    expect(screen.getByText('Fever, Cold & Cough Consultation')).toBeInTheDocument();
   });
 
   it('prevents duplicate in-flight message submissions', async () => {

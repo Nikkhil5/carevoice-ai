@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Hand, Mic, MicOff, Square, Volume2 } from 'lucide-react';
+import { Hand, Mic, Square } from 'lucide-react';
 import type {
   ConversationState,
   HealthcareService,
   MicPermissionState,
   TtsSpeaker,
 } from '../types';
+import { LivingOrbCanvas } from './motion/LivingOrbCanvas';
 
 interface VoiceAssistantPanelProps {
   state: ConversationState;
@@ -21,41 +22,20 @@ interface VoiceAssistantPanelProps {
   onInterrupt: () => void;
 }
 
-const SERVICES: Exclude<HealthcareService, null>[] = [
-  'General Consultation',
-  'Dental Checkup',
-  'Eye Checkup',
+const SERVICES: { id: Exclude<HealthcareService, null>; short: string; specialist: string }[] = [
+  { id: 'General Consultation', short: 'General', specialist: 'Dr. Meera Kapoor (Mon/Wed/Fri)' },
+  { id: 'Preventive Health Consultation', short: 'Preventive', specialist: 'Dr. Meera Kapoor (Mon/Wed/Fri)' },
+  { id: 'Fever, Cold & Cough Consultation', short: 'Fever/Cold', specialist: 'Dr. Meera Kapoor (Mon/Wed/Fri)' },
+  { id: 'Dental Check-up', short: 'Dental', specialist: 'Dr. Arjun Malhotra (Tue/Thu/Sat)' },
+  { id: 'Eye Check-up', short: 'Eye', specialist: 'Dr. Sara Thomas (Mon/Thu/Sat)' },
 ];
 
-const STATE_META: Record<
-  ConversationState,
-  { label: string; ringColor: string; orbBg: string }
-> = {
-  IDLE: {
-    label: 'Ready',
-    ringColor: 'border-slate-300 dark:border-slate-700',
-    orbBg: 'bg-slate-900 dark:bg-slate-700',
-  },
-  LISTENING: {
-    label: 'Listening...',
-    ringColor: 'border-teal-400',
-    orbBg: 'bg-teal-600',
-  },
-  PROCESSING: {
-    label: 'Thinking...',
-    ringColor: 'border-amber-400',
-    orbBg: 'bg-amber-600',
-  },
-  SPEAKING: {
-    label: 'Speaking...',
-    ringColor: 'border-emerald-400',
-    orbBg: 'bg-emerald-600',
-  },
-  ERROR: {
-    label: 'Error',
-    ringColor: 'border-rose-400',
-    orbBg: 'bg-rose-600',
-  },
+const STATE_LABELS: Record<ConversationState, { title: string; hint: string }> = {
+  IDLE: { title: 'Ready', hint: 'Tap the mic and speak, or type.' },
+  LISTENING: { title: 'Listening', hint: 'Say a service, day or time.' },
+  PROCESSING: { title: 'Thinking...', hint: 'Checking with Luna...' },
+  SPEAKING: { title: 'Luna is replying', hint: 'Tap Interrupt to speak anytime.' },
+  ERROR: { title: 'Error', hint: 'Check connection or type below.' },
 };
 
 export function VoiceAssistantPanel({
@@ -73,116 +53,104 @@ export function VoiceAssistantPanel({
 }: VoiceAssistantPanelProps) {
   const [selectedService, setSelectedService] =
     useState<Exclude<HealthcareService, null>>('General Consultation');
-  const meta = STATE_META[state];
+  const meta = STATE_LABELS[state];
   const isActive = state !== 'IDLE' && state !== 'ERROR';
 
-  const handleServiceClick = (service: Exclude<HealthcareService, null>) => {
-    setSelectedService(service);
-    onSelectService?.(service);
-  };
-
   return (
-    <section className="flex flex-col items-center rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-      <div className="flex w-full items-center justify-between text-xs">
-        <span className="font-semibold text-slate-900 dark:text-white">
-          Your AI Healthcare Receptionist
-        </span>
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-          {micPermission === 'granted' ? (
-            <Mic className="h-3 w-3 text-emerald-500" />
-          ) : (
-            <MicOff className="h-3 w-3 text-slate-400" />
-          )}
+    <section className="flex flex-col items-start rounded-2xl border border-black/10 bg-[#eef5f3] p-6 dark:border-white/10 dark:bg-[#12272b]">
+      <div className="flex w-full items-start justify-between gap-3">
+        <div>
+          <h3 className="text-2xl font-bold tracking-tight text-[#12292e] dark:text-[#e6f1ee]">
+            Luna, front desk
+          </h3>
+          <p className="mt-1 text-sm text-[#5b7378] dark:text-[#8aa5a8]">
+            A practice run. No real appointment is made.
+          </p>
+        </div>
+        <span className="rounded-full border border-black/10 bg-white/70 px-2.5 py-0.5 text-[11px] font-medium text-[#12292e] dark:border-white/10 dark:bg-white/10 dark:text-[#e6f1ee]">
           Mic: {micPermission}
         </span>
       </div>
 
-      <p className="mt-1 w-full text-xs text-slate-500 dark:text-slate-400">
-        Test-only demo assistant for simulated healthcare bookings.
+      <div className="my-2 self-center sm:self-start">
+        <LivingOrbCanvas state={state} />
+      </div>
+
+      <p className="text-lg font-medium text-[#12292e] dark:text-[#e6f1ee]" role="status">
+        {meta.title}
+      </p>
+      <p className="mt-0.5 min-h-5 text-sm text-[#5b7378] dark:text-[#8aa5a8]">
+        {interimTranscript ? `"${interimTranscript}"` : meta.hint}
       </p>
 
-      {/* Service quick-select */}
-      <div className="mt-3.5 flex w-full flex-wrap gap-1.5">
-        {SERVICES.map((service) => {
-          const selected = selectedService === service;
+      {/* Underlined service tabs */}
+      <div
+        role="group"
+        aria-label="Service"
+        className="mt-5 flex w-full flex-wrap gap-x-4 gap-y-2 border-b border-[#bcd0cc] dark:border-[#244045]"
+      >
+        {SERVICES.map(({ id, short }) => {
+          const active = selectedService === id;
           return (
             <button
-              key={service}
+              key={id}
               type="button"
-              aria-pressed={selected}
-              onClick={() => handleServiceClick(service)}
-              className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium transition focus:outline-none focus:ring-2 focus:ring-teal-500/40 ${
-                selected
-                  ? 'border-teal-600 bg-teal-50 text-teal-800 dark:border-teal-500 dark:bg-teal-950/50 dark:text-teal-300'
-                  : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-300'
+              aria-pressed={active}
+              onClick={() => {
+                setSelectedService(id);
+                onSelectService?.(id);
+              }}
+              className={`-mb-px border-b-2 pb-2 text-sm font-medium transition focus:outline-none ${
+                active
+                  ? 'border-[#f0b43c] text-[#12292e] dark:text-[#e6f1ee]'
+                  : 'border-transparent text-[#5b7378] hover:text-[#12292e] dark:text-[#8aa5a8] dark:hover:text-white'
               }`}
             >
-              {service}
+              {short}
             </button>
           );
         })}
       </div>
-
-      {/* Animated Voice Orb */}
-      <div className="relative my-5 flex h-28 w-28 items-center justify-center">
-        {(state === 'LISTENING' || state === 'SPEAKING') && (
-          <span
-            className={`animate-pulse-ring absolute inset-0 rounded-full border-2 ${meta.ringColor}`}
-          />
-        )}
-        <div
-          className={`flex h-20 w-20 items-center justify-center rounded-full text-white shadow-md transition-colors duration-300 ${meta.orbBg}`}
-        >
-          {state === 'SPEAKING' ? (
-            <Volume2 className="h-8 w-8" />
-          ) : (
-            <Mic className="h-8 w-8" />
-          )}
-        </div>
-      </div>
-
-      <p className="text-sm font-semibold text-slate-900 dark:text-white" role="status">
-        {meta.label}
+      <p className="mt-2 text-[11px] text-[#5b7378] dark:text-[#8aa5a8]">
+        Listed specialist: {SERVICES.find((s) => s.id === selectedService)?.specialist}
       </p>
 
-      <div className="mt-1.5 min-h-5 text-center text-xs text-slate-500 dark:text-slate-400">
-        {interimTranscript ? `"${interimTranscript}"` : 'Speak naturally or type below'}
-      </div>
-
-      <div className="mt-4 flex w-full items-center justify-between gap-2 rounded-xl border border-slate-200/70 bg-slate-50 px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-800/60">
-        <label htmlFor="tts-speaker" className="text-slate-500 dark:text-slate-400">
+      {/* Voice selector */}
+      <div className="mt-4 flex w-full items-center justify-between gap-2 text-xs text-[#5b7378] dark:text-[#8aa5a8]">
+        <label htmlFor="tts-speaker">
           Voice {activeTtsProvider ? `(${activeTtsProvider})` : ''}
         </label>
         <select
           id="tts-speaker"
           value={ttsSpeaker}
           onChange={(e) => onChangeSpeaker(e.target.value as TtsSpeaker)}
-          className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500/40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+          className="rounded-lg border border-[#bcd0cc] bg-white/80 px-2.5 py-1 text-xs text-[#12292e] dark:border-[#244045] dark:bg-[#0c1b1e] dark:text-[#e6f1ee]"
         >
           <option value="aparna_hi_customer">Aparna (Bulbul v4 Flash)</option>
           <option value="sanchita_en_insurance">Sanchita (Bulbul v4 Flash)</option>
+          <option value="fast_browser">Instant (Browser Voice — Fastest)</option>
         </select>
       </div>
 
-      <div className="mt-4 flex w-full flex-wrap items-center justify-center gap-2.5">
+      <div className="mt-5 flex flex-wrap items-center gap-3">
         {!isActive ? (
           <button
             type="button"
             onClick={onStart}
             disabled={!sttSupported}
-            className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-medium text-white shadow-xs transition hover:bg-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-500/40 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex items-center gap-2.5 rounded-full bg-[#16645f] px-6 py-3 text-sm font-medium text-white transition hover:opacity-95 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Mic className="h-4 w-4" />
-            Start Conversation
+            Start talking
           </button>
         ) : (
           <button
             type="button"
             onClick={onStop}
-            className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-medium text-white shadow-xs transition hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-500/40 dark:bg-slate-700 dark:hover:bg-slate-600"
+            className="inline-flex items-center gap-2.5 rounded-full bg-[#f0b43c] px-6 py-3 text-sm font-medium text-[#2b1d00] transition hover:opacity-95 active:scale-[0.97]"
           >
             <Square className="h-4 w-4" />
-            Stop Conversation
+            Stop
           </button>
         )}
 
@@ -190,10 +158,10 @@ export function VoiceAssistantPanel({
           <button
             type="button"
             onClick={onInterrupt}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-medium text-white shadow-xs transition hover:bg-rose-700 focus:outline-none focus:ring-2 focus:ring-rose-500/40"
+            className="inline-flex items-center gap-2 rounded-full border border-[#12292e] px-4 py-2.5 text-sm font-medium text-[#12292e] transition hover:bg-[#12292e] hover:text-white dark:border-[#e6f1ee] dark:text-[#e6f1ee]"
           >
             <Hand className="h-4 w-4" />
-            Interrupt &amp; Speak
+            Interrupt
           </button>
         )}
       </div>

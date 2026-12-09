@@ -9,6 +9,7 @@ interface BookingSummaryCardProps {
 export function BookingSummaryCard({ booking, nativeMode = false }: BookingSummaryCardProps) {
   const rows = [
     { icon: Stethoscope, label: 'Service', value: booking.service },
+    { icon: User, label: 'Preferred Specialist', value: booking.preferredSpecialist ?? null },
     { icon: User, label: 'Patient Name', value: booking.patientName },
     { icon: Calendar, label: 'Preferred Date', value: booking.preferredDate },
     { icon: Clock, label: 'Preferred Time', value: booking.preferredTime },
@@ -54,6 +55,16 @@ export function BookingSummaryCard({ booking, nativeMode = false }: BookingSumma
           </div>
         ))}
       </dl>
+
+      {booking.confirmationStatus === 'Test Booking Prepared' && (
+        <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50/80 px-3.5 py-2.5 text-xs text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200">
+          <p className="font-semibold">Demo Appointment Details Confirmed</p>
+          <p className="mt-0.5 text-[11px]">
+            {booking.service ?? 'Service'} • {booking.patientName ?? 'Patient'} •{' '}
+            {booking.preferredDate ?? 'Date'} at {booking.preferredTime ?? 'Time'}
+          </p>
+        </div>
+      )}
 
       <p className="mt-4 rounded-xl border border-slate-200/70 bg-slate-50 px-3 py-2.5 text-[11px] leading-relaxed text-slate-500 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-400">
         {nativeMode

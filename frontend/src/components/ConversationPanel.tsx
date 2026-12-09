@@ -1,5 +1,4 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { Send } from 'lucide-react';
 import type { ChatMessage, ConversationState } from '../types';
 
 function renderInlineMarkdown(text: string) {
@@ -46,6 +45,7 @@ function MarkdownMessage({ content }: { content: string }) {
 interface ConversationPanelProps {
   messages: ChatMessage[];
   state: ConversationState;
+  interimTranscript?: string;
   errorMessage: string | null;
   onSendText: (text: string) => void;
 }
@@ -53,6 +53,7 @@ interface ConversationPanelProps {
 export function ConversationPanel({
   messages,
   state,
+  interimTranscript = '',
   errorMessage,
   onSendText,
 }: ConversationPanelProps) {
@@ -61,7 +62,7 @@ export function ConversationPanel({
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
+  }, [messages, interimTranscript]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -72,54 +73,56 @@ export function ConversationPanel({
   };
 
   return (
-    <section className="flex h-[520px] flex-col rounded-2xl border border-slate-200/90 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
-      <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3.5 dark:border-slate-800">
-        <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-          Live Conversation
-        </h2>
-        <span className="text-xs text-slate-500 dark:text-slate-400">
-          {messages.length} {messages.length === 1 ? 'message' : 'messages'}
-        </span>
-      </div>
-
-      <div className="flex-1 space-y-3 overflow-y-auto p-5">
+    <section className="flex h-[540px] flex-col justify-between rounded-2xl border border-black/10 bg-[#dfeae7]/60 p-6 dark:border-white/10 dark:bg-[#0c1b1e]">
+      <div className="flex-1 space-y-5 overflow-y-auto pr-1" aria-live="polite">
         {messages.length === 0 ? (
-          <div className="flex h-full items-center justify-center text-center text-sm text-slate-400 dark:text-slate-500">
-            Start a voice conversation or type a message below to book an appointment.
+          <div className="flex h-full items-center justify-center text-center text-sm text-[#5b7378] dark:text-[#8aa5a8]">
+            Tap &ldquo;Start talking&rdquo; or type a message below to begin.
           </div>
         ) : (
           messages.map((msg) => {
             const isUser = msg.role === 'user';
-            return (
-              <div
-                key={msg.id}
-                className={`flex flex-col ${isUser ? 'items-end' : 'items-start'}`}
-              >
-                <div
-                  className={`max-w-[82%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
-                    isUser
-                      ? 'bg-teal-600 text-white'
-                      : 'bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-slate-100'
-                  }`}
-                >
-                  {isUser ? msg.content : <MarkdownMessage content={msg.content} />}
+            const timeLabel = new Date(msg.timestamp).toLocaleTimeString([], {
+              hour: 'numeric',
+              minute: '2-digit',
+            });
+            return isUser ? (
+              <div key={msg.id} className="flex flex-col items-end">
+                <div className="max-w-[80%] rounded-[18px_18px_4px_18px] bg-[#12292e] px-4 py-2.5 text-sm text-[#eef5f3] dark:bg-[#e6f1ee] dark:text-[#0c1b1e]">
+                  {msg.content}
                 </div>
-                <span className="mt-1 px-1 text-[11px] text-slate-400">
-                  {isUser ? 'You' : 'Luna'} •{' '}
-                  {new Date(msg.timestamp).toLocaleTimeString([], {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  })}
-                </span>
+                <small className="mt-1.5 text-[11px] text-[#5b7378] dark:text-[#8aa5a8]">
+                  You, {timeLabel}
+                </small>
+              </div>
+            ) : (
+              <div key={msg.id} className="max-w-[34em]">
+                <div className="text-lg font-medium leading-snug tracking-tight text-[#12292e] sm:text-xl dark:text-[#e6f1ee]">
+                  <MarkdownMessage content={msg.content} />
+                </div>
+                <small className="mt-1.5 block text-[11px] text-[#5b7378] dark:text-[#8aa5a8]">
+                  Luna, {timeLabel}
+                </small>
               </div>
             );
           })
         )}
 
+        {interimTranscript && (
+          <div className="flex flex-col items-end">
+            <div className="max-w-[80%] rounded-[18px_18px_4px_18px] border border-dashed border-[#16645f] bg-white/60 px-4 py-2.5 text-sm italic text-[#12292e] dark:border-[#4cc2b6] dark:bg-white/10 dark:text-[#e6f1ee]">
+              {interimTranscript}
+            </div>
+            <small className="mt-1 text-[11px] text-[#16645f] dark:text-[#4cc2b6]">
+              Live Transcription…
+            </small>
+          </div>
+        )}
+
         {errorMessage && (
           <div
             role="alert"
-            className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-300"
+            className="border-l-[3px] border-[#f0b43c] py-1 pl-3 text-sm text-[#5b7378] dark:text-[#8aa5a8]"
           >
             {errorMessage}
           </div>
@@ -129,23 +132,23 @@ export function ConversationPanel({
 
       <form
         onSubmit={handleSubmit}
-        className="flex items-center gap-2 border-t border-slate-200 p-3 dark:border-slate-800"
+        className="mt-4 flex items-center gap-2.5 border-t border-[#bcd0cc] pt-4 dark:border-[#244045]"
       >
         <input
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Type a message (or use voice above)..."
+          placeholder="Type a message"
           aria-label="Message input"
-          className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-teal-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+          className="flex-1 rounded-[10px] border border-[#bcd0cc] bg-[#eef5f3] px-3.5 py-2.5 text-sm text-[#12292e] outline-none focus:border-[#16645f] dark:border-[#244045] dark:bg-[#12272b] dark:text-[#e6f1ee]"
         />
         <button
           type="submit"
           disabled={!input.trim() || state === 'PROCESSING'}
           aria-label="Send message"
-          className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-teal-600 text-white transition hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
+          className="rounded-[10px] bg-[#12292e] px-5 py-2.5 text-sm font-medium text-[#eef5f3] transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#e6f1ee] dark:text-[#0c1b1e]"
         >
-          <Send className="h-4 w-4" />
+          Send
         </button>
       </form>
     </section>

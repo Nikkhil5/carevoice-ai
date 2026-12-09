@@ -1,0 +1,106 @@
+{
+  "version": "2.0",
+  "prepared_date": "2026-12-09",
+  "data_status": "Fictional demonstration profile — not for real patient care",
+  "clinic": {
+    "name": "CareBridge Family Clinic",
+    "type": "Multi-specialty outpatient clinic (demonstration profile)",
+    "location": "Sector 67, Mohali, Punjab, India",
+    "time_zone": "India Standard Time (IST, UTC+05:30)",
+    "operating_hours": "Monday–Saturday, 9:00 AM–6:00 PM",
+    "weekly_closure": "Sunday",
+    "public_holidays": "Closed unless clinic staff announce otherwise",
+    "appointment_channel": "Administrative request collected by the agent; staff confirmation required",
+    "public_phone_email": "Not configured in this sample",
+    "fees_insurance_payment": "Not configured in this sample",
+    "live_calendar": "Not connected in this sample"
+  },
+  "services": [
+    {
+      "id": "01",
+      "name": "General Consultation",
+      "description": "First point of contact for a patient who wants to discuss a general health concern with a physician.",
+      "assigned_specialist": "Dr. Meera Kapoor",
+      "listed_days": ["Monday", "Wednesday", "Friday"],
+      "listed_hours": "9:00 AM–1:00 PM",
+      "agent_boundary": "Do not interpret symptoms, diagnose or recommend treatment."
+    },
+    {
+      "id": "02",
+      "name": "Preventive Health Consultation",
+      "description": "Discussion with a physician about general wellness and preventive-care questions.",
+      "assigned_specialist": "Dr. Meera Kapoor",
+      "listed_days": ["Monday", "Wednesday", "Friday"],
+      "listed_hours": "9:00 AM–1:00 PM",
+      "agent_boundary": "Do not decide which tests, screenings or interventions a patient needs."
+    },
+    {
+      "id": "03",
+      "name": "Fever, Cold & Cough Consultation",
+      "description": "Physician consultation request for common illness-related concerns.",
+      "assigned_specialist": "Dr. Meera Kapoor",
+      "listed_days": ["Monday", "Wednesday", "Friday"],
+      "listed_hours": "9:00 AM–1:00 PM",
+      "agent_boundary": "Do not diagnose infection, recommend medicines or reassure that symptoms are harmless."
+    },
+    {
+      "id": "04",
+      "name": "Dental Check-up",
+      "description": "Appointment request for a dental assessment and discussion of oral-health concerns.",
+      "assigned_specialist": "Dr. Arjun Malhotra",
+      "listed_days": ["Tuesday", "Thursday", "Saturday"],
+      "listed_hours": "10:00 AM–2:00 PM",
+      "agent_boundary": "Do not diagnose dental conditions or recommend medicines or procedures."
+    },
+    {
+      "id": "05",
+      "name": "Eye Check-up",
+      "description": "Appointment request for an eye-health or vision-related assessment.",
+      "assigned_specialist": "Dr. Sara Thomas",
+      "listed_days": ["Monday", "Thursday", "Saturday"],
+      "listed_hours": "2:00 PM–6:00 PM",
+      "agent_boundary": "Do not diagnose eye conditions or interpret vision-test results."
+    }
+  ],
+  "specialists": [
+    {
+      "name": "Dr. Meera Kapoor",
+      "specialty": "General Physician",
+      "qualifications": "MBBS, MD (General Medicine)",
+      "services": [
+        "General Consultation",
+        "Preventive Health Consultation",
+        "Fever, Cold & Cough Consultation"
+      ],
+      "listed_days": ["Monday", "Wednesday", "Friday"],
+      "listed_hours": "9:00 AM–1:00 PM",
+      "routing_note": "Route requests for the three mapped services to the general-physician schedule for staff verification."
+    },
+    {
+      "name": "Dr. Arjun Malhotra",
+      "specialty": "Dental Specialist",
+      "qualifications": "BDS, MDS (Conservative Dentistry & Endodontics)",
+      "services": ["Dental Check-up"],
+      "listed_days": ["Tuesday", "Thursday", "Saturday"],
+      "listed_hours": "10:00 AM–2:00 PM",
+      "routing_note": "Route dental requests to the dental schedule. Do not substitute a general physician or ophthalmologist."
+    },
+    {
+      "name": "Dr. Sara Thomas",
+      "specialty": "Ophthalmologist",
+      "qualifications": "MBBS, MS (Ophthalmology)",
+      "services": ["Eye Check-up"],
+      "listed_days": ["Monday", "Thursday", "Saturday"],
+      "listed_hours": "2:00 PM–6:00 PM",
+      "routing_note": "Route eye-check-up requests to the ophthalmology schedule. Do not substitute another specialty."
+    }
+  ],
+  "emergency": {
+    "number": "112",
+    "region": "India",
+    "approved_response": "Those symptoms may need urgent medical attention. Please call 112 in India or go to the nearest emergency department now. I can't assess this safely through the assistant, and you should not wait for a routine clinic callback."
+  },
+  "non_emergency_handoff": {
+    "approved_response": "I can help with appointment requests, but I can't assess symptoms or recommend medicines. With your permission, I can ask the clinic team to follow up so a clinician can advise you."
+  }
+}

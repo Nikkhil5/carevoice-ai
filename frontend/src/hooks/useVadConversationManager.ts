@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { utils } from '@ricky0123/vad-web';
 import { api, ApiError } from '../services/api';
 import type {
   BookingSummary,
@@ -36,12 +37,30 @@ function extractBookingUpdates(
 ): BookingSummary {
   const lower = text.toLowerCase();
   let service: HealthcareService = prev.service;
-  if (lower.includes('dental checkup') || lower.includes('dental')) {
-    service = 'Dental Checkup';
-  } else if (lower.includes('eye checkup') || lower.includes('eye')) {
-    service = 'Eye Checkup';
+  let preferredSpecialist: string | null = prev.preferredSpecialist ?? null;
+  if (lower.includes('preventive health') || lower.includes('preventive')) {
+    service = 'Preventive Health Consultation';
+    preferredSpecialist = 'Dr. Meera Kapoor';
+  } else if (lower.includes('fever') || lower.includes('cold') || lower.includes('cough')) {
+    service = 'Fever, Cold & Cough Consultation';
+    preferredSpecialist = 'Dr. Meera Kapoor';
+  } else if (lower.includes('dental check-up') || lower.includes('dental checkup') || lower.includes('dental')) {
+    service = 'Dental Check-up';
+    preferredSpecialist = 'Dr. Arjun Malhotra';
+  } else if (lower.includes('eye check-up') || lower.includes('eye checkup') || lower.includes('eye')) {
+    service = 'Eye Check-up';
+    preferredSpecialist = 'Dr. Sara Thomas';
   } else if (lower.includes('general consultation') || lower.includes('general')) {
     service = 'General Consultation';
+    preferredSpecialist = 'Dr. Meera Kapoor';
+  }
+
+  if (lower.includes('meera kapoor')) {
+    preferredSpecialist = 'Dr. Meera Kapoor';
+  } else if (lower.includes('arjun malhotra')) {
+    preferredSpecialist = 'Dr. Arjun Malhotra';
+  } else if (lower.includes('sara thomas')) {
+    preferredSpecialist = 'Dr. Sara Thomas';
   }
 
   let patientName = prev.patientName;
@@ -83,7 +102,7 @@ function extractBookingUpdates(
         ? 'In Progress'
         : prev.confirmationStatus;
 
-  return { service, patientName, preferredDate, preferredTime, confirmationStatus };
+  return { service, preferredSpecialist, patientName, preferredDate, preferredTime, confirmationStatus };
 }
 
 /**
@@ -106,6 +125,8 @@ export function useVadConversationManager() {
   const abortControllerRef = useRef<AbortController | null>(null);
   const ttsAbortRef = useRef<AbortController | null>(null);
   const speechActiveRef = useRef(false);
+  const nudgedThisTurnRef = useRef(false);
+  const silenceTimerRef = useRef<number | null>(null);
   const pendingUtteranceRef = useRef<{ text: string; startMs?: number; endMs?: number } | null>(
     null,
   );
@@ -113,7 +134,15 @@ export function useVadConversationManager() {
   const player = useAudioPlayer();
   const fallbackTts = useSpeechSynthesis({ rate: 1.0, pitch: 1.0 });
 
+  const clearSilenceTimer = useCallback(() => {
+    if (silenceTimerRef.current !== null) {
+      window.clearTimeout(silenceTimerRef.current);
+      silenceTimerRef.current = null;
+    }
+  }, []);
+
   const stopAllAudioAndRequests = useCallback(() => {
+    clearSilenceTimer();
     turnIdRef.current += 1;
     abortControllerRef.current?.abort();
     abortControllerRef.current = null;
@@ -121,7 +150,7 @@ export function useVadConversationManager() {
     ttsAbortRef.current = null;
     player.stopAllTts();
     fallbackTts.cancel();
-  }, [fallbackTts, player]);
+  }, [clearSilenceTimer, fallbackTts, player]);
 
   const checkHealth = useCallback(async () => {
     try {
@@ -151,6 +180,7 @@ export function useVadConversationManager() {
       const trimmed = text.trim();
       if (!trimmed) return;
 
+      nudgedThisTurnRef.current = false;
       stopAllAudioAndRequests();
       const currentTurn = turnIdRef.current;
       const controller = new AbortController();
@@ -255,6 +285,7 @@ export function useVadConversationManager() {
 
   const stt = useSpeechRecognition({
     lang: 'en-IN',
+    disableSarvamRecorder: true,
     onFinal: (transcript, startMs, endMs) => {
       if (speechActiveRef.current) {
         // Wait for VAD onSpeechEnd before submitting
@@ -272,24 +303,97 @@ export function useVadConversationManager() {
       speechActiveRef.current = true;
       pendingUtteranceRef.current = null;
       // Immediate barge-in: stop all assistant audio & cancel in-flight requests
+      nudgedThisTurnRef.current = false;
       stopAllAudioAndRequests();
       setState('LISTENING');
       if (!stt.isListening) {
         void stt.start();
       }
     },
-    onSpeechEnd: () => {
+    onSpeechEnd: async (audio: Float32Array) => {
       speechActiveRef.current = false;
       const pending = pendingUtteranceRef.current;
       pendingUtteranceRef.current = null;
       if (pending?.text) {
         void submitMessage(pending.text, pending.startMs, pending.endMs);
+        return;
+      }
+      stt.abort();
+      // Fallback to Sarvam STT when browser SpeechRecognition is unavailable or hit network error
+      if (audio && audio.length > 0) {
+        const sttStart = performance.now();
+        setState('PROCESSING');
+        try {
+          const wavBuffer = utils.encodeWAV(audio);
+          const wavBlob = new Blob([wavBuffer], { type: 'audio/wav' });
+          const transcript = await api.transcribeAudio(wavBlob, 'vad.wav');
+          const sttEnd = performance.now();
+          if (transcript) {
+            void submitMessage(transcript, sttStart, sttEnd);
+          } else {
+            setState(vadRef.current.status === 'idle' ? 'IDLE' : 'LISTENING');
+          }
+        } catch {
+          setState(vadRef.current.status === 'idle' ? 'IDLE' : 'LISTENING');
+        }
       }
     },
   });
 
   const vadRef = useRef(vad);
   vadRef.current = vad;
+
+  // 5-second human-like silence check-in when listening and user hasn't spoken
+  useEffect(() => {
+    clearSilenceTimer();
+    if (state !== 'LISTENING' || speechActiveRef.current || nudgedThisTurnRef.current) {
+      return;
+    }
+
+    silenceTimerRef.current = window.setTimeout(async () => {
+      if (speechActiveRef.current || nudgedThisTurnRef.current) return;
+      nudgedThisTurnRef.current = true;
+      const nudgeText = "I'm still here, take your time. Whenever you're ready, just go ahead.";
+      const currentTurn = turnIdRef.current;
+
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `nudge-${Date.now()}`,
+          role: 'assistant',
+          content: nudgeText,
+          timestamp: new Date().toISOString(),
+        },
+      ]);
+      setState('SPEAKING');
+
+      const done = () => {
+        if (turnIdRef.current === currentTurn) {
+          setState(vadRef.current.status === 'idle' ? 'IDLE' : 'LISTENING');
+        }
+      };
+
+      if (ttsSpeaker === 'fast_browser') {
+        fallbackTts.speak(nudgeText, { onEnd: done, onError: done });
+        return;
+      }
+
+      const controller = new AbortController();
+      ttsAbortRef.current = controller;
+      try {
+        const blob = await api.streamTts(nudgeText, ttsSpeaker, controller.signal);
+        if (turnIdRef.current !== currentTurn) return;
+        const buf = await blob.arrayBuffer();
+        if (turnIdRef.current !== currentTurn) return;
+        await player.play(buf, { onEnd: done, onError: done });
+      } catch {
+        if (turnIdRef.current !== currentTurn) return;
+        fallbackTts.speak(nudgeText, { onEnd: done, onError: done });
+      }
+    }, 5000);
+
+    return clearSilenceTimer;
+  }, [clearSilenceTimer, fallbackTts, player, state, ttsSpeaker]);
 
   const startConversation = useCallback(async () => {
     setErrorMessage(null);
@@ -310,6 +414,7 @@ export function useVadConversationManager() {
 
   const stopConversation = useCallback(() => {
     speechActiveRef.current = false;
+    nudgedThisTurnRef.current = false;
     pendingUtteranceRef.current = null;
     stopAllAudioAndRequests();
     stt.abort();
@@ -323,7 +428,7 @@ export function useVadConversationManager() {
     messages,
     booking,
     metrics,
-    errorMessage: errorMessage ?? vad.error ?? stt.error,
+    errorMessage: errorMessage ?? vad.error,
     isBackendConnected,
     isAgentConnected,
     ttsSpeaker,
