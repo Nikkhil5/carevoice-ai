@@ -9,15 +9,21 @@ export type MicPermissionState = 'prompt' | 'granted' | 'denied' | 'unsupported'
 
 export type HealthcareService =
   | 'General Consultation'
+  | 'Preventive Health Consultation'
+  | 'Fever, Cold & Cough Consultation'
+  | 'Dental Check-up'
+  | 'Eye Check-up'
   | 'Dental Checkup'
   | 'Eye Checkup'
   | null;
 
 export interface BookingSummary {
   service: HealthcareService;
+  preferredSpecialist?: string | null;
   patientName: string | null;
   preferredDate: string | null;
   preferredTime: string | null;
+  contactRoute?: string | null;
   confirmationStatus: 'Pending' | 'In Progress' | 'Test Booking Prepared';
 }
 
@@ -50,7 +56,7 @@ export interface CreateSessionResponse {
   created_at: string;
 }
 
-export type TtsSpeaker = 'aparna_hi_customer' | 'sanchita_en_insurance';
+export type TtsSpeaker = 'aparna_hi_customer' | 'sanchita_en_insurance' | 'fast_browser';
 
 export interface SendMessageResponse {
   session_id: string;

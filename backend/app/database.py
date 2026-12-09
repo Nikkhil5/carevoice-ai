@@ -65,6 +65,26 @@ class Database:
                 )
                 """
             )
+            await db.execute(
+                """
+                CREATE TABLE IF NOT EXISTS appointment_requests (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    session_id TEXT NOT NULL,
+                    service TEXT NOT NULL,
+                    preferred_specialist TEXT,
+                    patient_name TEXT NOT NULL,
+                    mobile_number TEXT,
+                    email TEXT,
+                    preferred_contact_method TEXT NOT NULL,
+                    preferred_date TEXT NOT NULL,
+                    preferred_time TEXT NOT NULL,
+                    consent_given INTEGER NOT NULL DEFAULT 1,
+                    status TEXT NOT NULL DEFAULT 'Request Prepared — Pending Staff Verification',
+                    created_at TEXT NOT NULL,
+                    FOREIGN KEY (session_id) REFERENCES sessions(id)
+                )
+                """
+            )
             await db.commit()
         await self._seed_mock_slots()
 
@@ -285,3 +305,85 @@ class Database:
             ) as cursor:
                 rows = await cursor.fetchall()
                 return [dict(row) for row in rows]
+
+    async def create_appointment_request(
+        self,
+        session_id: str,
+        service: str,
+        preferred_specialist: str | None,
+        patient_name: str,
+        mobile_number: str | None,
+        email: str | None,
+        preferred_contact_method: str,
+        preferred_date: str,
+        preferred_time: str,
+        consent_given: bool,
+    ) -> dict[str, Any]:
+        """Persist a session-scoped simulated appointment request (pending staff verification)."""
+        now = datetime.now(timezone.utc).isoformat()
+        status_label = "Request Prepared — Pending Staff Verification"
+        async with aiosqlite.connect(self.db_path) as db:
+            cursor = await db.execute(
+                """
+                INSERT INTO appointment_requests (
+                    session_id, service, preferred_specialist, patient_name,
+                    mobile_number, email, preferred_contact_method,
+                    preferred_date, preferred_time, consent_given, status, created_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    session_id,
+                    service,
+                    preferred_specialist,
+                    patient_name,
+                    mobile_number,
+                    email,
+                    preferred_contact_method,
+                    preferred_date,
+                    preferred_time,
+                    1 if consent_given else 0,
+                    status_label,
+                    now,
+                ),
+            )
+            req_id = cursor.lastrowid
+            await db.commit()
+        return {
+            "id": req_id,
+            "session_id": session_id,
+            "service": service,
+            "preferred_specialist": preferred_specialist,
+            "patient_name": patient_name,
+            "mobile_number": mobile_number,
+            "email": email,
+            "preferred_contact_method": preferred_contact_method,
+            "preferred_date": preferred_date,
+            "preferred_time": preferred_time,
+            "consent_given": consent_given,
+            "status": status_label,
+            "created_at": now,
+        }
+
+    async def get_appointment_requests(self, session_id: str) -> list[dict[str, Any]]:
+        """Return appointment requests strictly scoped to the given session_id."""
+        async with aiosqlite.connect(self.db_path) as db:
+            db.row_factory = aiosqlite.Row
+            async with db.execute(
+                """
+                SELECT id, session_id, service, preferred_specialist, patient_name,
+                       mobile_number, email, preferred_contact_method,
+                       preferred_date, preferred_time, consent_given, status, created_at
+                FROM appointment_requests
+                WHERE session_id = ?
+                ORDER BY id DESC
+                """,
+                (session_id,),
+            ) as cursor:
+                rows = await cursor.fetchall()
+                result = []
+                for row in rows:
+                    item = dict(row)
+                    item["consent_given"] = bool(item["consent_given"])
+                    result.append(item)
+                return result

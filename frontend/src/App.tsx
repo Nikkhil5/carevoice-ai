@@ -152,6 +152,7 @@ function CustomCareVoiceExperience({
                 <ConversationPanel
                   messages={manager.messages}
                   state={manager.state}
+                  interimTranscript={manager.stt.interimTranscript}
                   errorMessage={manager.errorMessage ?? manager.stt.error}
                   onSendText={(text) => void manager.submitMessage(text)}
                 />
@@ -228,6 +229,7 @@ function VadCareVoiceExperience({
                 <ConversationPanel
                   messages={manager.messages}
                   state={manager.state}
+                  interimTranscript={manager.stt.interimTranscript}
                   errorMessage={manager.errorMessage}
                   onSendText={(text) => void manager.submitMessage(text)}
                 />

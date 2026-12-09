@@ -8,11 +8,13 @@ import type {
   LatencyMetrics,
   TtsSpeaker,
 } from '../types';
+import { useAudioPlayer } from './useAudioPlayer';
 import { useSpeechRecognition } from './useSpeechRecognition';
 import { useSpeechSynthesis } from './useSpeechSynthesis';
 
 const INITIAL_BOOKING: BookingSummary = {
   service: null,
+  preferredSpecialist: null,
   patientName: null,
   preferredDate: null,
   preferredTime: null,
@@ -39,12 +41,30 @@ function extractBookingUpdates(
 ): BookingSummary {
   const lower = text.toLowerCase();
   let service: HealthcareService = prev.service;
-  if (lower.includes('dental checkup') || lower.includes('dental')) {
-    service = 'Dental Checkup';
-  } else if (lower.includes('eye checkup') || lower.includes('eye')) {
-    service = 'Eye Checkup';
+  let preferredSpecialist: string | null = prev.preferredSpecialist ?? null;
+  if (lower.includes('preventive health') || lower.includes('preventive')) {
+    service = 'Preventive Health Consultation';
+    preferredSpecialist = 'Dr. Meera Kapoor';
+  } else if (lower.includes('fever') || lower.includes('cold') || lower.includes('cough')) {
+    service = 'Fever, Cold & Cough Consultation';
+    preferredSpecialist = 'Dr. Meera Kapoor';
+  } else if (lower.includes('dental check-up') || lower.includes('dental checkup') || lower.includes('dental')) {
+    service = 'Dental Check-up';
+    preferredSpecialist = 'Dr. Arjun Malhotra';
+  } else if (lower.includes('eye check-up') || lower.includes('eye checkup') || lower.includes('eye')) {
+    service = 'Eye Check-up';
+    preferredSpecialist = 'Dr. Sara Thomas';
   } else if (lower.includes('general consultation') || lower.includes('general')) {
     service = 'General Consultation';
+    preferredSpecialist = 'Dr. Meera Kapoor';
+  }
+
+  if (lower.includes('meera kapoor')) {
+    preferredSpecialist = 'Dr. Meera Kapoor';
+  } else if (lower.includes('arjun malhotra')) {
+    preferredSpecialist = 'Dr. Arjun Malhotra';
+  } else if (lower.includes('sara thomas')) {
+    preferredSpecialist = 'Dr. Sara Thomas';
   }
 
   let patientName = prev.patientName;
@@ -97,6 +117,7 @@ function extractBookingUpdates(
 
   return {
     service,
+    preferredSpecialist,
     patientName,
     preferredDate,
     preferredTime,
@@ -133,6 +154,7 @@ export function useConversationManager() {
   const inFlightTextRef = useRef<string | null>(null);
 
   const tts = useSpeechSynthesis({ rate: 1.0, pitch: 1.0 });
+  const player = useAudioPlayer();
 
   const stopAllTts = useCallback(() => {
     ttsAbortRef.current?.abort();
@@ -146,8 +168,9 @@ export function useConversationManager() {
       URL.revokeObjectURL(audioUrlRef.current);
       audioUrlRef.current = null;
     }
+    player.stopAllTts();
     tts.cancel();
-  }, [tts]);
+  }, [player, tts]);
 
   // Health check on mount
   const checkHealth = useCallback(async () => {
@@ -256,28 +279,51 @@ export function useConversationManager() {
         const ttsController = new AbortController();
         ttsAbortRef.current = ttsController;
 
-        try {
-          const blob = await api.streamTts(speechText, ttsSpeaker, ttsController.signal);
-          if (turnIdRef.current !== currentTurn) return;
+        if (ttsSpeaker === 'fast_browser') {
+          setActiveTtsProvider('browser');
+          tts.speak(speechText, {
+            onStart: recordTtsStart,
+            onEnd: onSpeechDone,
+            onError: onSpeechDone,
+          });
+          return;
+        }
 
-          const url = URL.createObjectURL(blob);
-          audioUrlRef.current = url;
-          const audio = new Audio(url);
-          audioRef.current = audio;
+        // Split into first sentence + remaining text so Sentence 1 plays immediately
+        // (~1s) while the rest downloads sequentially without Sarvam concurrency contention.
+        const sentences = speechText
+          .split(/(?<=[.!?])\s+/)
+          .map((s) => s.trim())
+          .filter(Boolean);
+        const chunks =
+          sentences.length > 1
+            ? [sentences[0], sentences.slice(1).join(' ')]
+            : [speechText];
+
+        try {
+          const seqId = player.beginSequence();
           setActiveTtsProvider('sarvam');
 
-          audio.onplay = () => recordTtsStart(performance.now());
-          audio.onended = () => {
-            if (audioUrlRef.current === url) {
-              URL.revokeObjectURL(url);
-              audioUrlRef.current = null;
+          for (let i = 0; i < chunks.length; i += 1) {
+            const blob = await api.streamTts(chunks[i], ttsSpeaker, ttsController.signal);
+            if (turnIdRef.current !== currentTurn) return;
+            const buf = await blob.arrayBuffer();
+            if (turnIdRef.current !== currentTurn) return;
+
+            const ok = await player.enqueue(seqId, buf, {
+              isFirst: i === 0,
+              isLast: i === chunks.length - 1,
+              onStart: () => recordTtsStart(performance.now()),
+              onEnd: onSpeechDone,
+              onError: onSpeechDone,
+            });
+            if (!ok) {
+              throw new Error('Web Audio playback failed');
             }
-            onSpeechDone();
-          };
-          audio.onerror = () => onSpeechDone();
-          await audio.play();
+          }
         } catch {
           if (turnIdRef.current !== currentTurn) return;
+          player.stopAllTts();
           setActiveTtsProvider('browser');
           tts.speak(speechText, {
             onStart: recordTtsStart,
@@ -299,7 +345,7 @@ export function useConversationManager() {
         }
       }
     },
-    [ensureSession, stopAllTts, tts, ttsSpeaker],
+    [ensureSession, player, stopAllTts, tts, ttsSpeaker],
   );
 
   const stt = useSpeechRecognition({

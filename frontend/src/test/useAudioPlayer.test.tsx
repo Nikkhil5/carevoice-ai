@@ -161,4 +161,31 @@ describe('Phase B — useAudioPlayer (Web Audio API Cancellation)', () => {
     expect(mockSourceStop).toHaveBeenCalled();
     expect(mockClose).toHaveBeenCalledTimes(1);
   });
+
+  it('schedules sequential chunks gaplessly via beginSequence and enqueue', async () => {
+    const onStart = vi.fn();
+    const onEnd = vi.fn();
+    const { result } = renderHook(() => useAudioPlayer());
+
+    let seqId = 0;
+    await act(async () => {
+      seqId = result.current.beginSequence();
+      await result.current.enqueue(seqId, new ArrayBuffer(8), {
+        isFirst: true,
+        isLast: false,
+        onStart,
+        onEnd,
+      });
+      await result.current.enqueue(seqId, new ArrayBuffer(8), {
+        isFirst: false,
+        isLast: true,
+        onStart,
+        onEnd,
+      });
+    });
+
+    expect(mockSourceStart).toHaveBeenNthCalledWith(1, 0);
+    expect(mockSourceStart).toHaveBeenNthCalledWith(2, 1.5);
+    expect(onStart).toHaveBeenCalledTimes(1);
+  });
 });

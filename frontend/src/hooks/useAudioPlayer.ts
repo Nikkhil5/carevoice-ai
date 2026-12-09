@@ -8,16 +8,23 @@ export interface PlayAudioCallbacks {
   onError?: (message: string) => void;
 }
 
+export interface EnqueueAudioOptions extends PlayAudioCallbacks {
+  isFirst?: boolean;
+  isLast?: boolean;
+}
+
 /**
- * Isolated Web Audio API player for deterministic, immediate TTS cancellation.
- * Uses a monotonic playback token so interrupted/stale audio can never resume.
+ * Web Audio API player supporting both single-buffer `play()` and gapless
+ * scheduled `enqueue()` for sentence-pipelined TTS, with deterministic
+ * `stopAllTts()` cancellation.
  */
 export function useAudioPlayer() {
   const [status, setStatus] = useState<AudioPlayerStatus>('idle');
   const [error, setError] = useState<string | null>(null);
 
   const audioCtxRef = useRef<AudioContext | null>(null);
-  const sourceRef = useRef<AudioBufferSourceNode | null>(null);
+  const activeSourcesRef = useRef<Set<AudioBufferSourceNode>>(new Set());
+  const nextStartTimeRef = useRef(0);
   const playbackIdRef = useRef(0);
   const mountedRef = useRef(true);
 
@@ -38,10 +45,9 @@ export function useAudioPlayer() {
     return ctx;
   }, []);
 
-  const stopActiveSource = useCallback(() => {
-    const source = sourceRef.current;
-    sourceRef.current = null;
-    if (source) {
+  const stopActiveSources = useCallback(() => {
+    nextStartTimeRef.current = 0;
+    for (const source of activeSourcesRef.current) {
       source.onended = null;
       try {
         source.stop(0);
@@ -54,43 +60,40 @@ export function useAudioPlayer() {
         // ignore disconnect errors
       }
     }
+    activeSourcesRef.current.clear();
   }, []);
 
   const stopAllTts = useCallback(() => {
     playbackIdRef.current += 1;
-    stopActiveSource();
+    stopActiveSources();
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel();
     }
     if (mountedRef.current) {
       setStatus('idle');
     }
-  }, [stopActiveSource]);
+  }, [stopActiveSources]);
 
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
       playbackIdRef.current += 1;
-      stopActiveSource();
+      stopActiveSources();
       const ctx = audioCtxRef.current;
       audioCtxRef.current = null;
       if (ctx && ctx.state !== 'closed') {
         void ctx.close().catch(() => {});
       }
     };
-  }, [stopActiveSource]);
+  }, [stopActiveSources]);
 
-  const play = useCallback(
-    async (audioData: ArrayBuffer, callbacks?: PlayAudioCallbacks): Promise<boolean> => {
-      const currentId = ++playbackIdRef.current;
-      stopActiveSource();
-
-      if (mountedRef.current) {
-        setError(null);
-        setStatus('loading');
-      }
-
+  const scheduleBuffer = useCallback(
+    async (
+      audioData: ArrayBuffer,
+      currentId: number,
+      opts?: EnqueueAudioOptions,
+    ): Promise<boolean> => {
       try {
         const ctx = getOrCreateContext();
         if (ctx.state === 'suspended') {
@@ -108,23 +111,32 @@ export function useAudioPlayer() {
         const source = ctx.createBufferSource();
         source.buffer = buffer;
         source.connect(ctx.destination);
-        sourceRef.current = source;
+        activeSourcesRef.current.add(source);
+
+        const startAt = Math.max(ctx.currentTime ?? 0, nextStartTimeRef.current);
+        nextStartTimeRef.current = startAt + (buffer.duration || 0);
 
         source.onended = () => {
-          if (sourceRef.current === source) {
-            sourceRef.current = null;
-          }
-          if (playbackIdRef.current === currentId && mountedRef.current) {
+          activeSourcesRef.current.delete(source);
+          if (
+            playbackIdRef.current === currentId &&
+            mountedRef.current &&
+            (opts?.isLast ?? true) &&
+            activeSourcesRef.current.size === 0
+          ) {
+            nextStartTimeRef.current = 0;
             setStatus('idle');
-            callbacks?.onEnd?.();
+            opts?.onEnd?.();
           }
         };
 
         if (mountedRef.current) {
           setStatus('playing');
         }
-        source.start(0);
-        callbacks?.onStart?.();
+        source.start(startAt);
+        if (opts?.isFirst ?? true) {
+          opts?.onStart?.();
+        }
         return true;
       } catch (err) {
         if (playbackIdRef.current !== currentId) {
@@ -135,11 +147,49 @@ export function useAudioPlayer() {
           setError(msg);
           setStatus('error');
         }
-        callbacks?.onError?.(msg);
+        opts?.onError?.(msg);
         return false;
       }
     },
-    [getOrCreateContext, stopActiveSource],
+    [getOrCreateContext],
+  );
+
+  const play = useCallback(
+    async (audioData: ArrayBuffer, callbacks?: PlayAudioCallbacks): Promise<boolean> => {
+      const currentId = ++playbackIdRef.current;
+      stopActiveSources();
+
+      if (mountedRef.current) {
+        setError(null);
+        setStatus('loading');
+      }
+      return scheduleBuffer(audioData, currentId, { ...callbacks, isFirst: true, isLast: true });
+    },
+    [scheduleBuffer, stopActiveSources],
+  );
+
+  const beginSequence = useCallback((): number => {
+    const currentId = ++playbackIdRef.current;
+    stopActiveSources();
+    if (mountedRef.current) {
+      setError(null);
+      setStatus('loading');
+    }
+    return currentId;
+  }, [stopActiveSources]);
+
+  const enqueue = useCallback(
+    async (
+      sequenceId: number,
+      audioData: ArrayBuffer,
+      opts?: EnqueueAudioOptions,
+    ): Promise<boolean> => {
+      if (playbackIdRef.current !== sequenceId || !mountedRef.current) {
+        return false;
+      }
+      return scheduleBuffer(audioData, sequenceId, opts);
+    },
+    [scheduleBuffer],
   );
 
   return {
@@ -147,6 +197,8 @@ export function useAudioPlayer() {
     isPlaying: status === 'playing',
     error,
     play,
+    beginSequence,
+    enqueue,
     stopAllTts,
   };
 }

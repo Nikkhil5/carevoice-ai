@@ -19,11 +19,12 @@ def format_for_speech(text: str) -> str:
     cleaned = re.sub(r"(?m)^\s{0,3}#{1,6}\s+", "", cleaned)
     cleaned = re.sub(r"(?m)^\s*[-*•]\s+", "", cleaned)
 
-    # Replace em-dashes and newlines with natural pauses
+    # Replace em-dashes and newlines with natural, brisk pauses (avoid double stops)
     cleaned = cleaned.replace("—", ", ").replace("–", ", ")
-    cleaned = re.sub(r"\s*\n+\s*", ". ", cleaned)
+    cleaned = re.sub(r"\s*\n+\s*", ", ", cleaned)
 
     # Collapse extra spaces and punctuation
     cleaned = re.sub(r"\s{2,}", " ", cleaned).strip()
+    cleaned = re.sub(r",\s*,+", ",", cleaned)
     cleaned = re.sub(r"\.\.+", ".", cleaned)
     return cleaned

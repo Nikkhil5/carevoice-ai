@@ -82,15 +82,37 @@ export const api = {
     speaker: TtsSpeaker = 'aparna_hi_customer',
     signal?: AbortSignal,
   ): Promise<Blob> => {
-    const res = await fetch(`${API_BASE}/api/tts/stream`, {
+    const timeoutController = new AbortController();
+    const timer = window.setTimeout(() => timeoutController.abort(), 6000);
+    const combinedSignal = signal
+      ? AbortSignal.any([signal, timeoutController.signal])
+      : timeoutController.signal;
+    try {
+      const res = await fetch(`${API_BASE}/api/tts/stream`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, speaker }),
+        signal: combinedSignal,
+      });
+      if (!res.ok) {
+        throw new ApiError(`TTS stream failed (${res.status})`, res.status);
+      }
+      return await res.blob();
+    } finally {
+      window.clearTimeout(timer);
+    }
+  },
+  transcribeAudio: async (audioBlob: Blob, filename = 'recording.webm'): Promise<string> => {
+    const form = new FormData();
+    form.append('file', audioBlob, filename);
+    const res = await fetch(`${API_BASE}/api/stt`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text, speaker }),
-      signal,
+      body: form,
     });
     if (!res.ok) {
-      throw new ApiError(`TTS stream failed (${res.status})`, res.status);
+      throw new ApiError(`STT failed (${res.status})`, res.status);
     }
-    return await res.blob();
+    const data = (await res.json()) as { transcript?: string };
+    return (data.transcript ?? '').trim();
   },
 };

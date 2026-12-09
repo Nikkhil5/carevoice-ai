@@ -149,7 +149,7 @@ describe('Phase C — useVadConversationManager (?mode=vad)', () => {
       );
     });
     expect(mockPlay).toHaveBeenCalledTimes(1);
-    expect(result.current.booking.service).toBe('Dental Checkup');
+    expect(result.current.booking.service).toBe('Dental Check-up');
   });
 
   it('discards stale responses on repeated interruptions while preserving session and booking state', async () => {
@@ -207,8 +207,36 @@ describe('Phase C — useVadConversationManager (?mode=vad)', () => {
 
     expect(result.current.messages.some((m) => m.content === 'STALE DENTAL REPLY')).toBe(false);
     expect(result.current.messages.some((m) => m.content === 'Switched to Eye Checkup.')).toBe(true);
-    expect(result.current.booking.service).toBe('Eye Checkup');
+    expect(result.current.booking.service).toBe('Eye Check-up');
     expect(result.current.sessionId).toBe('vad-sess-1');
     expect(mockStopAllTts.mock.calls.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('asks politely after 5 seconds of silence in LISTENING state and stops if user speaks', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { result } = renderHook(() => useVadConversationManager());
+
+    await act(async () => {
+      await result.current.startConversation();
+    });
+
+    await act(async () => {
+      vi.advanceTimersByTime(5100);
+    });
+
+    await waitFor(() => {
+      expect(
+        result.current.messages.some((m) => m.content.includes("I'm still here")),
+      ).toBe(true);
+    });
+    expect(mockPlay).toHaveBeenCalledTimes(1);
+
+    // User interrupts the nudge -> stopAllTts called immediately
+    act(() => {
+      vadCallbacks.onSpeechStart?.();
+    });
+    expect(mockStopAllTts).toHaveBeenCalled();
+
+    vi.useRealTimers();
   });
 });

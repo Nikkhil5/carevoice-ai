@@ -109,6 +109,8 @@ export function useVoiceActivity(options: UseVoiceActivityOptions = {}) {
     try {
       const vad = await MicVAD.new({
         startOnLoad: false,
+        baseAssetPath: '/vad/',
+        onnxWASMBasePath: 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/',
         positiveSpeechThreshold,
         redemptionMs: silenceHangoverMs,
         getStream: async () => {
